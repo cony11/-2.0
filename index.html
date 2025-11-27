@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>退休計畫滾動複利計算機</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background-color: #f4f7f6; color: #333; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1); }
+        h1 { color: #007bff; text-align: center; margin-bottom: 30px; border-bottom: 2px solid #e9ecef; padding-bottom: 10px; }
+        .input-group { margin-bottom: 15px; display: flex; align-items: center; }
+        .input-group label { flex: 1; font-weight: bold; margin-right: 15px; }
+        .input-group input { flex: 2; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+        .input-group span { flex: 0.5; margin-left: 10px; color: #666; }
+        button { width: 100%; padding: 12px; background-color: #28a745; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 1.1em; margin-top: 20px; transition: background-color 0.3s; }
+        button:hover { background-color: #218838; }
+        .results-section { margin-top: 30px; padding: 20px; background-color: #e6f7ff; border-radius: 8px; border-left: 5px solid #007bff; }
+        .summary p { margin: 8px 0; font-size: 1.1em; }
+        .summary p strong { color: #007bff; }
+        .summary p.income { font-size: 1.3em; color: #28a745; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9em; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: right; }
+        th { background-color: #007bff; color: white; text-align: center; }
+        tr:nth-child(even) { background-color: #f2f2f2; }
+        .cycle-start { background-color: #fffacd !important; font-weight: bold; }
+        /* 隱藏輸入欄位的上下箭頭 */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; margin: 0; 
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>退休計畫滾動複利計算機</h1>
+
+    <div class="inputs">
+        <div class="input-group">
+            <label for="initialPrincipal">初始投資本金</label>
+            <input type="number" id="initialPrincipal" value="500000" min="0">
+            <span>NTD</span>
+        </div>
+        <div class="input-group">
+            <label for="annualRate">年化配息率</label>
+            <input type="number" id="annualRate" value="6" min="0" step="0.1">
+            <span>%</span>
+        </div>
+        <div class="input-group">
+            <label for="monthlyContribution">每月固定投入</label>
+            <input type="number" id="monthlyContribution" value="5000" min="0">
+            <span>NTD</span>
+        </div>
+        <div class="input-group">
+            <label for="cycleYears">儲蓄/複利循環年限</label>
+            <input type="number" id="cycleYears" value="6" min="1">
+            <span>年</span>
+        </div>
+        <div class="input-group">
+            <label for="totalYears">總模擬年數</label>
+            <input type="number" id="totalYears" value="30" min="1">
+            <span>年</span>
+        </div>
+    </div>
+
+    <button onclick="calculateRetirement()">開始計算</button>
+
+    <div id="results" class="results-section" style="display:none;">
+        <h2>📊 模擬結果</h2>
+        <div class="summary">
+            </div>
+        <table id="data-table">
+            </table>
+    </div>
+</div>
+
+<script>
+    function formatCurrency(number) {
+        return `$${Math.round(number).toLocaleString('zh-TW')}`;
+    }
+
+    function calculateRetirement() {
+        // 獲取輸入值
+        const initialPrincipal = parseFloat(document.getElementById('initialPrincipal').value) || 0;
+        const annualRate = parseFloat(document.getElementById('annualRate').value) / 100 || 0;
+        const monthlyContribution = parseFloat(document.getElementById('monthlyContribution').value) || 0;
+        const cycleYears = parseInt(document.getElementById('cycleYears').value) || 1;
+        const totalYears = parseInt(document.getElementById('totalYears').value) || 1;
+
+        if (totalYears < 1 || cycleYears < 1) {
+            alert('總年數和循環年限必須大於 0');
+            return;
+        }
+
+        // 初始化變數
+        let currentPrincipal = initialPrincipal;
+        let totalSavingsPayout = 0;
+        let totalSelfContribution = 0;
+        const annualContribution = monthlyContribution * 12;
+        const dataList = [];
+
+        // 模擬循環
+        for (let year = 1; year <= totalYears; year++) {
+            
+            let isPayoutYear = (year > 1 && (year - 1) % cycleYears === 0);
+
+            if (isPayoutYear) {
+                // 執行再投入
+                currentPrincipal += totalSavingsPayout;
+                totalSavingsPayout = 0; // 重設累積金額
+            }
+
+            // 1. 計算年度配息 (基於當前投資本金)
+            const annualDividend = currentPrincipal * annualRate;
+            
+            // 2. 計算當年投入儲蓄險的總金額
+            const currentYearDeposit = annualDividend + annualContribution;
+            
+            // 3. 累積至儲蓄險滿期總額
+            totalSavingsPayout += currentYearDeposit;
+            
+            // 4. 追蹤總投入成本 (只計算每月固定投入)
+            totalSelfContribution += annualContribution;
+            
+            // 儲存年度數據
+            dataList.push({
+                year: year,
+                cycle: Math.ceil(year / cycleYears),
+                principal: currentPrincipal,
+                dividend: annualDividend,
+                selfContribution: annualContribution,
+                deposit: currentYearDeposit,
+                savings: totalSavingsPayout,
+                isPayout: isPayoutYear
+            });
+        }
+
+        // --- 輸出結果 ---
+        
+        const finalPrincipal = currentPrincipal;
+        const finalSavings = totalSavingsPayout;
+        const finalAsset = finalPrincipal + finalSavings;
+        const finalAnnualDividend = finalPrincipal * annualRate;
+        const totalCost = initialPrincipal + totalSelfContribution;
+        const netGain = finalAsset - totalCost;
+
+        // 顯示總結
+        const summaryHtml = `
+            <h3>總結 (第 ${totalYears} 年末)</h3>
+            <p>最終總資產: <strong>${formatCurrency(finalAsset)}</strong></p>
+            <p>總投入成本 (自付現金): <strong>${formatCurrency(totalCost)}</strong></p>
+            <p>淨獲利: <strong>${formatCurrency(netGain)}</strong></p>
+            <p class="income">第 ${totalYears} 年年度被動收入 (利息): <strong>${formatCurrency(finalAnnualDividend)}</strong></p>
+            <hr>
+            <p style="font-size:0.9em;">* 下一年 (第 ${totalYears + 1} 年初) 投入滿期金後，總本金將增至 ${formatCurrency(finalAsset)}。</p>
+        `;
+        document.querySelector('.summary').innerHTML = summaryHtml;
+
+        // 建立詳細表格
+        let tableHtml = `
+            <thead>
+                <tr>
+                    <th>年份</th>
+                    <th>年初投資本金</th>
+                    <th>當年配息</th>
+                    <th>每年固定投入</th>
+                    <th>當年總投入儲蓄</th>
+                    <th>累積滿期金 (年尾)</th>
+                </tr>
+            </thead>
+            <tbody>
+        `;
+
+        dataList.forEach(item => {
+            let rowClass = item.isPayout ? 'cycle-start' : '';
+            if (item.year === 1) rowClass = 'cycle-start';
+
+            tableHtml += `
+                <tr class="${rowClass}">
+                    <td style="text-align:center;">${item.year}</td>
+                    <td>${formatCurrency(item.principal)}</td>
+                    <td>${formatCurrency(item.dividend)}</td>
+                    <td>${formatCurrency(item.selfContribution)}</td>
+                    <td>${formatCurrency(item.deposit)}</td>
+                    <td>${formatCurrency(item.savings)}</td>
+                </tr>
+            `;
+        });
+
+        tableHtml += `</tbody>`;
+        document.getElementById('data-table').innerHTML = tableHtml;
+
+        document.getElementById('results').style.display = 'block';
+    }
+
+    // 頁面加載時執行一次計算，顯示預設值
+    document.addEventListener('DOMContentLoaded', calculateRetirement);
+
+</script>
+
+</body>
+</html>
